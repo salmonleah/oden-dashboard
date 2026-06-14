@@ -1,0 +1,52 @@
+{
+  "星期一_cloudy_满12元起送开始": {
+    "avg_inc": Infinity,
+    "count": 1,
+    "std": NaN
+  },
+  "星期一_sunny_国庆试营业": {
+    "avg_inc": 0.075,
+    "count": 1,
+    "std": NaN
+  },
+  "星期三_sunny_进货成本涨": {
+    "avg_inc": 0.0,
+    "count": 1,
+    "std": NaN
+  },
+  "星期二_sunny_元旦": {
+    "avg_inc": -0.472,
+    "count": 1,
+    "std": NaN
+  },
+  "星期二_sunny_正式营业": {
+    "avg_inc": 0.254,
+    "count": 1,
+    "std": NaN
+  },
+  "星期五_sunny_供应商提价": {
+    "avg_inc": 0.0,
+    "count": 1,
+    "std": NaN
+  },
+  "星期五_sunny_国庆试营业": {
+    "avg_inc": Infinity,
+    "count": 1,
+    "std": NaN
+  },
+  "星期六_sunny_国庆试营业": {
+    "avg_inc": 0.09,
+    "count": 1,
+    "std": NaN
+  },
+  "星期四_sunny_折扣活动": {
+    "avg_inc": 0.0,
+    "count": 1,
+    "std": NaN
+  },
+  "星期日_sunny_国庆试营业": {
+    "avg_inc": 0.093,
+    "count": 1,
+    "std": NaN
+  }
+}

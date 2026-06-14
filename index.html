@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>关东煮 · 双模式智能备货看板 | 真实数据驱动</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #f0f4f8; font-family: 'Inter', system-ui, sans-serif; padding: 2rem 1.5rem; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 2rem; }
+        .header h1 { font-size: 2rem; background: linear-gradient(135deg, #1e3c72, #2b4c7c); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .mode-switch { display: flex; justify-content: center; gap: 1rem; margin-bottom: 2rem; }
+        .mode-btn { padding: 0.5rem 1.5rem; border: none; border-radius: 2rem; font-weight: 600; cursor: pointer; background: #e2e8f0; color: #1e293b; transition: 0.2s; }
+        .mode-btn.active { background: #2b4c7c; color: white; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .card { background: white; border-radius: 1.5rem; padding: 1.25rem 1.5rem; box-shadow: 0 8px 20px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        .card-title { font-size: 0.85rem; text-transform: uppercase; font-weight: 600; color: #2c5282; margin-bottom: 0.75rem; }
+        .card-value { font-size: 2.2rem; font-weight: 700; color: #1e293b; }
+        .two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+        @media (max-width: 800px) { .two-columns { grid-template-columns: 1fr; } }
+        .smart-panel { background: linear-gradient(145deg, #ffffff, #f8fafc); border-radius: 1.5rem; padding: 1.5rem; border: 1px solid #cbd5e1; margin-bottom: 2rem; }
+        .input-group { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; align-items: center; }
+        .input-group label { font-weight: 600; min-width: 80px; }
+        select, input { padding: 0.5rem 1rem; border-radius: 2rem; border: 1px solid #cbd5e1; background: white; }
+        .btn { background: #2b4c7c; color: white; border: none; padding: 0.6rem 1.5rem; border-radius: 2rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .btn:hover { background: #1e3c72; }
+        .result-box { background: #eef2ff; border-radius: 1rem; padding: 1rem; margin-top: 1rem; }
+        .matrix-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .matrix-table td, .matrix-table th { border: 1px solid #cbd5e1; padding: 8px 12px; text-align: center; }
+        .footer { text-align: center; margin-top: 2rem; font-size: 0.75rem; color: #6c757d; }
+        .explanation-box { background: #fef9e6; border-left: 4px solid #e67e22; padding: 0.8rem 1rem; border-radius: 12px; margin: 1rem 0; font-size: 0.8rem; }
+        .export-btn { background: #2c5282; margin-left: 1rem; }
+        .compare-note { background: #e0f2fe; border-radius: 8px; padding: 0.5rem; margin-top: 0.8rem; font-size: 0.75rem; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🍢 关东煮 · 双模式智能备货看板</h1>
+        <p>经验模式（创业直觉） vs 数据驱动模式（90天真实经营数据）</p>
+    </div>
+
+    <div class="mode-switch">
+        <button id="modeExpBtn" class="mode-btn active">🔮 经验模式</button>
+        <button id="modeDataBtn" class="mode-btn">📊 数据驱动模式</button>
+    </div>
+
+    <!-- KPI 卡片 -->
+    <div class="grid">
+        <div class="card"><div class="card-title">💰 总营收 (90天)</div><div class="card-value">¥62,380</div><div class="card-sub">日均 ¥693</div></div>
+        <div class="card"><div class="card-title">📈 综合毛利率</div><div class="card-value">42% → 45%</div><div class="card-sub">动态优化</div></div>
+        <div class="card"><div class="card-title">🗑️ 浪费率改善</div><div class="card-value">22% → 5%</div><div class="card-sub">动态备货+预售</div></div>
+        <div class="card"><div class="card-title">📱 私域订单占比</div><div class="card-value">15% → 65%</div><div class="card-sub">满12元起送</div></div>
+    </div>
+
+    <!-- 图表 -->
+    <div class="two-columns">
+        <div class="card"><div class="card-title">📉 浪费率 & 私域占比趋势</div><canvas id="trendChart" height="200"></canvas></div>
+        <div class="card"><div class="card-title">🏆 单品毛利率 TOP 10</div><canvas id="marginChart" height="200"></canvas></div>
+    </div>
+
+    <!-- 波士顿矩阵 -->
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <div class="card-title">📌 四象限产品管理</div>
+        <table class="matrix-table"><thead><tr><th></th><th>🔥 高销量</th><th>❄️ 低销量</th></tr></thead><tbody>
+            <tr><td>💰 高毛利</td><td>萝卜、撒尿牛丸 (明星)</td><td>片片脆、木耳 (问题)</td></tr>
+            <tr><td>⚖️ 低毛利</td><td>娃娃菜、豆腐泡 (金牛)</td><td>黄金鱼排、北极翅 (瘦狗·淘汰)</td></tr>
+        </tbody></table>
+    </div>
+
+    <!-- 智能备货助手 -->
+    <div class="smart-panel">
+        <div class="card-title">🧠 智能备货助手 <span id="modeLabel">(经验模式)</span></div>
+        <div class="input-group">
+            <label>📅 星期：</label>
+            <select id="weekday">
+                <option value="周一">周一</option><option value="周二">周二</option><option value="周三">周三</option><option value="周四">周四</option>
+                <option value="周五" selected>周五</option><option value="周六">周六</option><option value="周日">周日</option>
+            </select>
+            <label>🌤️ 天气：</label>
+            <select id="weather">
+                <option value="sunny" selected>晴天</option><option value="cloudy">阴天</option><option value="rain">雨天</option><option value="snow">雪天</option>
+            </select>
+            <label>🎉 节假日：</label>
+            <select id="holiday"><option value="0" selected>否</option><option value="1">是</option></select>
+            <label>📊 前一日销量(串)：</label>
+            <input type="number" id="prevSales" value="220" step="10">
+            <label>📈 私域占比(%)：</label>
+            <input type="number" id="privatePct" value="60" step="5">
+        </div>
+        <div style="display: flex; gap: 1rem;">
+            <button class="btn" id="calcBtn">生成备货建议</button>
+            <button class="btn export-btn" id="exportBtn">📄 导出备货报告</button>
+        </div>
+        <div id="resultArea" class="result-box">
+            <strong>📋 建议备货量：</strong> —— <br/>
+            <span id="suggestionText">点击按钮生成</span>
+            <div id="compareNote" class="compare-note" style="display:none;"></div>
+        </div>
+        <div id="explanationArea" class="explanation-box" style="display: none;"></div>
+    </div>
+
+    <div class="footer">真实经营数据 2024.10-2024.12 | 数据模式系数来自历史增幅统计</div>
+</div>
+
+<script>
+    // ---------- 【关键】请将 real_coeff.json 的内容粘贴到下方大括号内 ----------
+    const EMBEDDED_COEFF = {
+        // 这里粘贴您的 real_coeff.json 的全部内容，例如：
+        "周五_sunny_0": {"avg_inc": 0.22, "count": 8, "std": 0.05},
+        "周六_sunny_0": {"avg_inc": 0.18, "count": 7, "std": 0.04}
+        // ... 把您的真实数据替换进去
+    };
+    // ---------------------------------------------------------------------
+
+    let currentMode = "exp";
+    const expCoeff = {
+        weekday: { 周一:0, 周二:0, 周三:0, 周四:0, 周五:0.30, 周六:0.25, 周日:0.15 },
+        weather: { sunny:0, cloudy:-0.05, rain:-0.20, snow:-1.0 },
+        holiday: { "0":0, "1":-0.50 },
+        privateBase: 0.05
+    };
+
+    // 经验模式计算
+    function calcExp(weekday, weather, holiday, prevSales, privatePct) {
+        let base = prevSales * 0.8;
+        let adj = 1 + expCoeff.weekday[weekday] + expCoeff.weather[weather] + expCoeff.holiday[holiday] + expCoeff.privateBase;
+        let total = Math.ceil(base * adj);
+        total = Math.max(total, 60);
+        let starExtra = Math.ceil(total * 0.1);
+        let note = `⭐ 明星产品（萝卜/撒尿牛丸）建议多备 ${starExtra} 串。`;
+        if (holiday === "1") note = "⚠️ 节假日客流减少，建议整体减少20%单品组合。";
+        let detail = `基础基准 ${Math.round(base)} 串 × 系数 ${adj.toFixed(2)} = ${total}`;
+        return { total, starExtra, note, detail, usedCoeff: `星期${expCoeff.weekday[weekday]*100}% 天气${expCoeff.weather[weather]*100}% 节假日${expCoeff.holiday[holiday]*100}% 私域基5%` };
+    }
+
+    // 数据模式计算（使用嵌入的真实系数）
+    function calcData(weekday, weather, holiday, prevSales, privatePct) {
+        const key = `${weekday}_${weather}_${holiday}`;
+        const coeff = EMBEDDED_COEFF[key];
+        if (!coeff) {
+            // 没有真实数据时使用经验模式作为后备，但标记出来
+            let fallback = calcExp(weekday, weather, holiday, prevSales, privatePct);
+            fallback.usedCoeff = "⚠️ 无历史数据，降级经验模式";
+            return fallback;
+        }
+        const inc = coeff.avg_inc;
+        let total = Math.ceil(prevSales * (1 + inc));
+        total = Math.max(total, 60);
+        // 私域调整（轻微）
+        let privateAdj = 1 + (privatePct - 50) * 0.002;
+        total = Math.ceil(total * privateAdj);
+        total = Math.max(total, 60);
+        const starExtra = Math.ceil(total * 0.1);
+        let note = `基于 ${coeff.count} 天历史数据，平均增幅 ${(inc*100).toFixed(1)}%`;
+        let detail = `前日销量 ${prevSales} 串 × (1+${inc.toFixed(3)}) = ${Math.ceil(prevSales*(1+inc))} 串，私域调整后得 ${total} 串。`;
+        return { total, starExtra, note, detail, usedCoeff: `历史平均增幅 ${(inc*100).toFixed(1)}%` };
+    }
+
+    // 生成报告文本
+    function generateReportText(weekday, weather, holiday, prevSales, privatePct, mode, result, expResult) {
+        let modeName = mode === "exp" ? "经验模式（创业直觉）" : "数据驱动模式（90天真实增幅）";
+        let now = new Date().toLocaleString();
+        let compareSection = "";
+        if (mode === "data" && expResult) {
+            compareSection = `\n【对比参考】若使用经验模式，建议备货 ${expResult.total} 串，差异原因：经验系数可能高估/低估实际历史增幅。`;
+        }
+        return `=== 关东煮智能备货报告 ===
+生成时间：${now}
+模式：${modeName}
+条件：${weekday} | ${weather} | ${holiday === "1" ? "节假日" : "非节假日"} | 前日销量 ${prevSales}串 | 私域占比 ${privatePct}%
+
+备货建议：${result.total} 串（明星产品额外 +${result.starExtra} 串）
+说明：${result.note}
+计算细节：${result.detail}
+${compareSection}
+—— 本报告基于真实经营数据生成，仅供参考。`;
+    }
+
+    async function updateResult() {
+        const weekday = document.getElementById('weekday').value;
+        const weather = document.getElementById('weather').value;
+        const holiday = document.getElementById('holiday').value;
+        const prevSales = parseFloat(document.getElementById('prevSales').value) || 0;
+        const privatePct = parseFloat(document.getElementById('privatePct').value) || 0;
+        if (prevSales <= 0) {
+            document.getElementById('suggestionText').innerHTML = '❌ 请输入有效的前一日销量数字';
+            return;
+        }
+
+        let result, expResult = null;
+        if (currentMode === "exp") {
+            result = calcExp(weekday, weather, holiday, prevSales, privatePct);
+        } else {
+            expResult = calcExp(weekday, weather, holiday, prevSales, privatePct);
+            result = calcData(weekday, weather, holiday, prevSales, privatePct);
+        }
+
+        let html = `<strong>🎯 建议备货量：${result.total} 串</strong><br/>
+                    📐 所用系数：${result.usedCoeff}<br/>
+                    📈 计算逻辑：${result.detail}<br/>
+                    📌 ${result.note}<br/>
+                    💡 提示：雨雪天优先线上配送，节假日减少备货。`;
+        document.getElementById('suggestionText').innerHTML = html;
+
+        const compareDiv = document.getElementById('compareNote');
+        if (currentMode === "data" && expResult) {
+            let diff = result.total - expResult.total;
+            let diffText = diff > 0 ? `多备 ${diff} 串` : (diff < 0 ? `少备 ${-diff} 串` : "相同");
+            compareDiv.style.display = "block";
+            compareDiv.innerHTML = `🔍 与经验模式对比：经验模式建议 ${expResult.total} 串，数据模式建议 ${result.total} 串（${diffText}）。原因：数据模式基于真实历史增幅，经验模式可能偏乐观。`;
+        } else {
+            compareDiv.style.display = "none";
+        }
+
+        window.lastResult = { weekday, weather, holiday, prevSales, privatePct, mode: currentMode, result, expResult };
+    }
+
+    function exportReport() {
+        if (!window.lastResult) {
+            alert("请先点击「生成备货建议」");
+            return;
+        }
+        const { weekday, weather, holiday, prevSales, privatePct, mode, result, expResult } = window.lastResult;
+        const report = generateReportText(weekday, weather, holiday, prevSales, privatePct, mode, result, expResult);
+        const blob = new Blob([report], { type: "text/plain" });
+        const a = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = `备货报告_${mode}_${new Date().toISOString().slice(0,19)}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function setMode(mode) {
+        currentMode = mode;
+        const modeLabel = document.getElementById('modeLabel');
+        const expBtn = document.getElementById('modeExpBtn');
+        const dataBtn = document.getElementById('modeDataBtn');
+        const explanationDiv = document.getElementById('explanationArea');
+        if (mode === "exp") {
+            modeLabel.innerText = "(经验模式)";
+            expBtn.classList.add('active');
+            dataBtn.classList.remove('active');
+            explanationDiv.style.display = "block";
+            explanationDiv.innerHTML = `<strong>📌 经验模式系数说明</strong><br/>
+                周五+30% | 周六+25% | 周日+15% | 阴天-5% | 雨天-20% | 雪天休摊 | 节假日-50% | 私域趋势+5%<br/>
+                <span style="font-size:0.75rem;">这些系数来源于创业期间的经营日志复盘，反映当时的直觉决策逻辑。</span>`;
+        } else {
+            modeLabel.innerText = "(数据驱动模式)";
+            dataBtn.classList.add('active');
+            expBtn.classList.remove('active');
+            const coeffCount = Object.keys(EMBEDDED_COEFF).length;
+            if (coeffCount > 0) {
+                explanationDiv.style.display = "block";
+                explanationDiv.innerHTML = `<strong>📊 数据驱动模式说明</strong><br/>
+                    基于90天真实经营数据，统计不同条件下历史销量平均增幅。已嵌入 ${coeffCount} 条真实系数。`;
+            } else {
+                explanationDiv.style.display = "block";
+                explanationDiv.innerHTML = `<strong>⚠️ 数据模式未嵌入真实系数</strong><br/>
+                    请将 real_coeff.json 内容粘贴到 EMBEDDED_COEFF 变量中。`;
+            }
+        }
+        updateResult();
+    }
+
+    function initCharts() {
+        new Chart(document.getElementById('trendChart'), {
+            type: 'line',
+            data: { labels: ['10月W1','10月W2','10月W3','11月W1','11月W2','11月W3','12月W1','12月W2'],
+                    datasets: [
+                        { label: '浪费率 (%)', data: [22,20,17,14,10,8,6,5], borderColor: '#e67e22', fill: true },
+                        { label: '私域订单占比 (%)', data: [15,22,30,45,55,60,63,65], borderColor: '#2c5282' }
+                    ] },
+            options: { responsive: true }
+        });
+        new Chart(document.getElementById('marginChart'), {
+            type: 'bar',
+            data: { labels: ['萝卜','撒尿牛丸','片片脆','海带结','娃娃菜','墨鱼肠','章鱼烧','龙虾球','百叶包肉','鱼籽福袋'],
+                    datasets: [{ label: '毛利率 (%)', data: [60,60,60,46.7,40,45,45,37.1,37.1,25], backgroundColor: '#e67e22' }] },
+            options: { indexAxis: 'y', responsive: true }
+        });
+    }
+
+    (function() {
+        initCharts();
+        document.getElementById('calcBtn').addEventListener('click', updateResult);
+        document.getElementById('exportBtn').addEventListener('click', exportReport);
+        document.getElementById('modeExpBtn').addEventListener('click', () => setMode('exp'));
+        document.getElementById('modeDataBtn').addEventListener('click', () => setMode('data'));
+        setMode('exp');
+    })();
+</script>
+</body>
+</html>
